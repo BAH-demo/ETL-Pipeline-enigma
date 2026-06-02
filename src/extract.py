@@ -1,5 +1,9 @@
+import logging
+
 import psycopg2
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 def connect_to_postgres(dbname, host, port, user, password):
@@ -11,44 +15,57 @@ def connect_to_postgres(dbname, host, port, user, password):
         user=user,
         password=password
     )
-    print("✅ Connected to PostgreSQL")
+    logger.info("Connected to PostgreSQL")
     return conn
 
 
 def extract_vehicle_sales_data(dbname, host, port, user, password):
     """
     Extract and transform vehicle sales and service data.
-    - Joins vehicles, dealerships, sales_transactions, and service_records
+    - Extracts sales and service records as separate queries to avoid cartesian products
     - Replaces null service type/cost with defaults
-    - Computes total sales revenue per transaction
+    - Includes vehicle make column
     - Formats dates as datetime
     """
     conn = connect_to_postgres(dbname, host, port, user, password)
 
-    query = """
-    SELECT
-        v.vin,
-        v.model,
-        v.year,
-        d.name AS dealership_name,
-        d.region,
-        s.sale_date,
-        s.sale_price,
-        s.buyer_name,
-        COALESCE(sr.service_date, NULL) AS service_date,
-        COALESCE(sr.service_type, 'Unknown') AS service_type,
-        COALESCE(sr.service_cost, 0) AS service_cost
-    FROM vehicles v
-    JOIN dealerships d ON v.dealership_id = d.id
-    LEFT JOIN sales_transactions s ON v.vin = s.vin
-    LEFT JOIN service_records sr ON v.vin = sr.vin
-    """
+    try:
+        sales_query = """
+        SELECT
+            v.vin,
+            v.make,
+            v.model,
+            v.year,
+            d.name AS dealership_name,
+            d.region,
+            s.sale_date,
+            s.sale_price,
+            s.buyer_name
+        FROM vehicles v
+        JOIN dealerships d ON v.dealership_id = d.id
+        LEFT JOIN sales_transactions s ON v.vin = s.vin
+        """
 
-    df = pd.read_sql(query, conn)
+        service_query = """
+        SELECT
+            v.vin,
+            sr.service_date,
+            COALESCE(sr.service_type, 'Unknown') AS service_type,
+            COALESCE(sr.service_cost, 0) AS service_cost
+        FROM vehicles v
+        LEFT JOIN service_records sr ON v.vin = sr.vin
+        """
 
-    # Convert dates to datetime objects
-    df['sale_date'] = pd.to_datetime(df['sale_date'], errors='coerce')
-    df['service_date'] = pd.to_datetime(df['service_date'], errors='coerce')
+        sales_df = pd.read_sql(sales_query, conn)
+        service_df = pd.read_sql(service_query, conn)
 
-    print("🔍 Extracted rows:", df.shape[0])
-    return df
+        df = sales_df.merge(service_df, on="vin", how="outer")
+
+        df['sale_date'] = pd.to_datetime(df['sale_date'], errors='coerce')
+        df['service_date'] = pd.to_datetime(df['service_date'], errors='coerce')
+
+        logger.info("Extracted rows: %d", df.shape[0])
+        return df
+    finally:
+        conn.close()
+        logger.info("Database connection closed")
