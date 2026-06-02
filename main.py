@@ -1,7 +1,5 @@
 import logging
 import os
-
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 from datetime import datetime
 from dotenv import load_dotenv
 
@@ -9,6 +7,7 @@ from src.extract import extract_vehicle_sales_data
 from src.transform import identify_and_remove_duplicated_data
 from src.load_data_to_s3 import df_to_s3
 
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 # Load environment variables (only needed for local/dev testing)
