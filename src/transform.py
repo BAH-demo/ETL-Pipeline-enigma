@@ -136,12 +136,15 @@ def add_derived_columns(df):
             "skipping total_service_cost_per_vehicle"
         )
 
-    if "vin" in df.columns:
-        df["service_frequency"] = df.groupby("vin")["vin"].transform("count")
+    if "vin" in df.columns and "service_date" in df.columns:
+        df["service_frequency"] = df.groupby("vin")["service_date"].transform(
+            lambda x: x.notna().sum()
+        )
         logger.debug("Added 'service_frequency' column")
     else:
         logger.debug(
-            "Column 'vin' not found; skipping service_frequency"
+            "Columns 'vin' and/or 'service_date' not found; "
+            "skipping service_frequency"
         )
 
     return df
