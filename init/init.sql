@@ -3,31 +3,46 @@
 CREATE TABLE dealerships (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
-    region TEXT NOT NULL
+    region TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
 );
 
 CREATE TABLE vehicles (
     vin TEXT PRIMARY KEY,
+    make TEXT NOT NULL,
     model TEXT NOT NULL,
     year INT NOT NULL,
-    dealership_id INT REFERENCES dealerships(id)
+    dealership_id INT REFERENCES dealerships(id) ON DELETE RESTRICT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
 );
 
 CREATE TABLE sales_transactions (
     id SERIAL PRIMARY KEY,
-    vin TEXT REFERENCES vehicles(vin),
-    sale_date DATE,
-    sale_price NUMERIC,
-    buyer_name TEXT
+    vin TEXT REFERENCES vehicles(vin) ON DELETE CASCADE,
+    sale_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    sale_price NUMERIC CHECK (sale_price > 0),
+    buyer_name TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
 );
 
 CREATE TABLE service_records (
     id SERIAL PRIMARY KEY,
-    vin TEXT REFERENCES vehicles(vin),
-    service_date DATE,
+    vin TEXT REFERENCES vehicles(vin) ON DELETE CASCADE,
+    service_date DATE NOT NULL DEFAULT CURRENT_DATE,
     service_type TEXT,
-    service_cost NUMERIC
+    service_cost NUMERIC CHECK (service_cost >= 0),
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
 );
+
+-- Indexes on FK columns
+
+CREATE INDEX idx_vehicles_dealership_id ON vehicles(dealership_id);
+CREATE INDEX idx_sales_transactions_vin ON sales_transactions(vin);
+CREATE INDEX idx_service_records_vin ON service_records(vin);
 
 -- Seed some data
 
@@ -36,11 +51,11 @@ INSERT INTO dealerships (name, region) VALUES
 ('Midwest Auto Hub', 'Central'),
 ('Atlantic Car Group', 'East');
 
-INSERT INTO vehicles (vin, model, year, dealership_id) VALUES
-('1HGCM82633A004352', 'Camry', 2021, 1),
-('1HGCM82633A004353', 'Corolla', 2022, 1),
-('1HGCM82633A004354', 'F-150', 2023, 2),
-('1HGCM82633A004355', 'Civic', 2022, 3);
+INSERT INTO vehicles (vin, make, model, year, dealership_id) VALUES
+('1HGCM82633A004352', 'Toyota', 'Camry', 2021, 1),
+('1HGCM82633A004353', 'Toyota', 'Corolla', 2022, 1),
+('1HGCM82633A004354', 'Ford', 'F-150', 2023, 2),
+('1HGCM82633A004355', 'Honda', 'Civic', 2022, 3);
 
 INSERT INTO sales_transactions (vin, sale_date, sale_price, buyer_name) VALUES
 ('1HGCM82633A004352', '2022-01-15', 28000, 'Alice Johnson'),
