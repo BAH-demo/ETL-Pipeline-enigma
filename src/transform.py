@@ -94,7 +94,7 @@ def standardize_strings(df):
     string_columns = ["buyer_name", "model", "make"]
     for col in string_columns:
         if col in df.columns:
-            df[col] = df[col].astype(str).str.strip().str.title()
+            df[col] = df[col].str.strip().str.title()
             logger.debug("Standardized column '%s' to title case", col)
 
     return df
